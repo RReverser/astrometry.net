@@ -333,6 +333,8 @@ sl* dir_get_contents(const char* path, sl* list, anbool filesonly, anbool recurs
     return list;
 }
 
+// Windows versions: msvc/compat/an_msvc_ioutils.c
+#ifndef _WIN32
 static int readfd(int fd, char* buf, int NB, char** pcursor,
                   sl* lines, anbool* pdone) {
     int nr;
@@ -581,6 +583,7 @@ int run_command_get_outputs(const char* cmd, sl** outlines, sl** errlines) {
     
     return 0;
 }
+#endif
 
 int mkdir_p(const char* dirpath) {
     sl* tomake = sl_new(4);

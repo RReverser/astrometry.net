@@ -9,6 +9,8 @@
 #include "ioutils.h"
 #include "os-features.h"
 
+// Windows versions: msvc/compat/an_msvc_ioutils.c
+#ifndef _WIN32
 char* resolve_path(const char* filename, const char* basedir) {
     // we don't use canonicalize_file_name() because it requires the paths
     // to actually exist, while this function should work for output files
@@ -91,6 +93,7 @@ char* find_executable(const char* progname, const char* sibling) {
 char* find_this_executable(const char* argv0) {
     return find_executable(argv0, NULL);
 }
+#endif
 
 char* an_canonicalize_file_name(const char* fn) {
     sl* dirs;
