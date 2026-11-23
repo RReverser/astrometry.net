@@ -39,7 +39,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#ifndef _WIN32
 #include <sys/mman.h>
+#endif
 #include <sys/resource.h>
 #include <errno.h>
 #include <assert.h>
@@ -444,6 +446,8 @@ void * qfits_memory_calloc(
 }
 
 
+// Windows version: msvc/compat/an_msvc_compat.c
+#ifndef _WIN32
 void* qfits_map(int fd, off_t start, size_t size, int writable,
                 void** base, size_t* basesize) {
     // mmap() requires an offset that is a multiple of the page size.
@@ -464,6 +468,7 @@ void* qfits_map(int fd, off_t start, size_t size, int writable,
 int qfits_unmap(void* base, size_t basesize) {
     return munmap(base, basesize);
 }
+#endif
 
 void qfits_memory_fdealloc2(
         void        *   ptr, 

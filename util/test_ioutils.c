@@ -206,9 +206,9 @@ void test_run_command(CuTest* tc) {
         CuAssertIntEquals(tc, 0, rtn);
 
         if (trial == 3) {
-            asprintf(&cmd, "sleep 0.2; dd if=%s bs=1k; sleep 0.2", tmpfn);
+            asprintf_safe(&cmd, "sleep 0.2; dd if=%s bs=1k; sleep 0.2", tmpfn);
         } else {
-            asprintf(&cmd, "sleep 0.2; dd if=%s bs=1k 1>&2; sleep 0.2", tmpfn);
+            asprintf_safe(&cmd, "sleep 0.2; dd if=%s bs=1k 1>&2; sleep 0.2", tmpfn);
         }
         t0 = timenow();
         rtn = run_command_get_outputs(cmd, &outlines, &errlines);
