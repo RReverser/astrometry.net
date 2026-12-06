@@ -881,6 +881,8 @@ char* strdup_safe(const char* str) {
     return rtn;
 }
 
+// Systems without SIGBUS report a failed read of a mapped file another way.
+#ifdef SIGBUS
 static int oldsigbus_valid = 0;
 static struct sigaction oldsigbus;
 static void sigbus_handler(int sig) {
@@ -912,6 +914,10 @@ void reset_sigbus_mmap_warning() {
         }
     }
 }
+#else
+void add_sigbus_mmap_warning() {}
+void reset_sigbus_mmap_warning() {}
+#endif
 
 int is_word(const char* cmdline, const char* keyword, char** cptr) {
     int len = strlen(keyword);
