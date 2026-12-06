@@ -10,9 +10,9 @@
 #include <string.h>
 #include <errno.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 #include <assert.h>
 
+#include "qfits_memory.h"
 #include "nomad.h"
 #include "nomad-fits.h"
 #include "qfits_header.h"
@@ -120,8 +120,8 @@ int main(int argc, char** args) {
 
         fseeko(fid, 0, SEEK_SET);
 
-        map = mmap(NULL, map_size, PROT_READ, MAP_SHARED, fileno(fid), 0);
-        if (map == MAP_FAILED) {
+        map = qfits_map(fileno(fid), 0, map_size, 0, NULL, NULL);
+        if (!map) {
             fprintf(stderr, "Couldn't mmap input file %s: %s\n", infn, strerror(errno));
             exit(-1);
         }
@@ -193,7 +193,7 @@ int main(int argc, char** args) {
             nrecords++;
         }
 
-        munmap(map, map_size);
+        qfits_unmap(map, map_size);
 
         nfiles++;
         printf("\n");

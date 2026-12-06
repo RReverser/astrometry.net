@@ -6,11 +6,11 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 #include <string.h>
 #include <assert.h>
 
 #include "keywords.h"
+#include "qfits_memory.h"
 #include "fitsbin.h"
 #include "fitsioutils.h"
 #include "ioutils.h"
@@ -98,7 +98,7 @@ static void free_chunk(fitsbin_chunk_t* chunk) {
     if (chunk->header)
         qfits_header_destroy(chunk->header);
     if (chunk->map) {
-        if (munmap(chunk->map, chunk->mapsize)) {
+        if (qfits_unmap(chunk->map, chunk->mapsize)) {
             SYSERROR("Failed to munmap fitsbin chunk");
         }
     }
@@ -414,9 +414,7 @@ static int read_chunk(fitsbin_t* fb, fitsbin_chunk_t* chunk) {
     off_t tabstart=0, tabsize=0;
     int ext;
     size_t expected = 0;
-    int mode, flags;
-    off_t mapstart;
-    int mapoffset;
+    void* map;
     int table_nrows;
     int table_rowsize;
     fitsext_t* inmemext = NULL;
@@ -505,16 +503,13 @@ static int read_chunk(fitsbin_t* fb, fitsbin_chunk_t* chunk) {
                   (int)(tabsize / (off_t)FITS_BLOCK_SIZE));
             return -1;
         }
-        get_mmap_size(tabstart, tabsize, &mapstart, &(chunk->mapsize), &mapoffset);
-        mode = PROT_READ;
-        flags = MAP_SHARED;
-        chunk->map = mmap(0, chunk->mapsize, mode, flags, fileno(fb->fid), mapstart);
-        if (chunk->map == MAP_FAILED) {
+        chunk->data = qfits_map(fileno(fb->fid), tabstart, tabsize, 0,
+                                &map, &(chunk->mapsize));
+        if (!chunk->data) {
             SYSERROR("Couldn't mmap file \"%s\"", fb->filename);
-            chunk->map = NULL;
             return -1;
         }
-        chunk->data = chunk->map + mapoffset;
+        chunk->map = map;
     }
     return 0;
 }

@@ -4,8 +4,8 @@
  */
 #include <stdio.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 
+#include "qfits_memory.h"
 #include "usnob-fits.h"
 #include "usnob.h"
 #include "starutil.h"
@@ -71,7 +71,7 @@ int main(int argc, char** args) {
         //move back to beginning of file
         fseeko(fid, 0, SEEK_SET);  
         //read map into memory 
-        map = mmap(NULL, map_size, PROT_READ, MAP_SHARED, fileno(fid), 0);
+        map = qfits_map(fileno(fid), 0, map_size, 0, NULL, NULL);
 				
    	     
         printf("mapsize: %d", map_size/USNOB_RECORD_SIZE);	

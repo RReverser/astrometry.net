@@ -789,14 +789,6 @@ void* file_get_contents(const char* fn, size_t* len, anbool addzero) {
         *len = size;
     return buf;
 }
-void get_mmap_size(size_t start, size_t size, off_t* mapstart, size_t* mapsize, int* pgap) {
-    int ps = getpagesize();
-    int gap = start % ps;
-    // start must be a multiple of pagesize.
-    *mapstart = start - gap;
-    *mapsize  = size  + gap;
-    *pgap = gap;
-}
 
 time_t file_get_last_modified_time(const char* fn) {
     struct stat st;

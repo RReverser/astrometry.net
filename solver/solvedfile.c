@@ -10,10 +10,10 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#include <sys/mman.h>
 #include <fcntl.h>
 
 #include "solvedfile.h"
+#include "qfits_memory.h"
 #include "errors.h"
 
 #if defined(__APPLE__)
@@ -117,9 +117,9 @@ static il* solvedfile_getall_val(char* fn, int firstfield, int lastfield, int ma
         return list;
     }
 
-    map = mmap(NULL, end, PROT_READ, MAP_SHARED, fileno(f), 0);
+    map = qfits_map(fileno(f), 0, end, 0, NULL, NULL);
     fclose(f);
-    if (map == MAP_FAILED) {
+    if (!map) {
         fprintf(stderr, "Error: couldn't mmap file %s: %s\n", fn, strerror(errno));
         il_free(list);
         return NULL;
@@ -134,7 +134,7 @@ static il* solvedfile_getall_val(char* fn, int firstfield, int lastfield, int ma
         }
     }
 
-    munmap(map, end);
+    qfits_unmap(map, end);
 
     if (val == 0) {
         // fields larger than the file size are unsolved.

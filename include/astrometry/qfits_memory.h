@@ -38,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
 
 /*-----------------------------------------------------------------------------
                                    Defines
@@ -83,6 +84,18 @@ void qfits_memory_fdealloc2(
 		size_t len,
         const char  *   filename, 
         int             lineno);
+
+/*
+ Maps `size` bytes of the open file `fd`, from byte `start`, which need not
+ be aligned. A writable mapping is private: its changes stay in this process
+ (copy-on-write). Returns a pointer to byte `start`, or NULL with errno set.
+ *base and *basesize, if not NULL, receive what qfits_unmap() takes.
+ */
+void* qfits_map(int fd, off_t start, size_t size, int writable,
+                void** base, size_t* basesize);
+
+/* Unmaps what qfits_map() mapped; returns 0, or -1 with errno set. */
+int qfits_unmap(void* base, size_t basesize);
 
 
 void qfits_memory_status(void);
