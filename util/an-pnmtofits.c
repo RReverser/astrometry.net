@@ -10,10 +10,9 @@
 
 #if HAVE_NETPBM
 #include <netpbm/pam.h>
-#else
-#include <arpa/inet.h>
 #endif
 
+#include "an-endian.h"
 #include "log.h"
 #include "errors.h"
 #include "fitsioutils.h"
@@ -122,7 +121,7 @@ static int read_pnm_row(FILE* fid, int W, int depth, int maxval, void* buffer) {
         uint16_t* u = buffer;
         int i;
         for (i=0; i<W*depth; i++)
-            u[i] = ntohs(u[i]);
+            v16_ntoh(u + i);
     }
     return 0;
 }

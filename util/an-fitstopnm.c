@@ -3,7 +3,6 @@
  # Licensed under a 3-clause BSD style license - see LICENSE
  */
 
-#include <arpa/inet.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -69,8 +68,8 @@ static void sample_percentiles(const float* img, int nx, int ny, int margin,
         assert(i == np);
     } else {
         for (i=0; i<np; i++) {
-            x = margin + (nx - 2*margin) * ( (double)random() / (((double)RAND_MAX)+1.0) );
-            y = margin + (ny - 2*margin) * ( (double)random() / (((double)RAND_MAX)+1.0) );
+            x = margin + (nx - 2*margin) * ( (double)rand() / (((double)RAND_MAX)+1.0) );
+            y = margin + (ny - 2*margin) * ( (double)rand() / (((double)RAND_MAX)+1.0) );
             // On Solaris, apparently, random() / RAND_MAX can be a
             // huge number.  This should have no effect on other
             // machines.
@@ -327,8 +326,10 @@ int main(int argc, char *argv[]) {
             n = MIN(NBUF, nx*ny - i);
             if (sixteenbit) {
                 uint16_t buf[NBUF];
-                for (j=0; j<n; j++)
-                    buf[j] = htons(MIN(65535, MAX(0, round((img[i+j] - minval) * scale))));
+                for (j=0; j<n; j++) {
+                    buf[j] = MIN(65535, MAX(0, round((img[i+j] - minval) * scale)));
+                    v16_hton(buf + j);
+                }
                 if (fwrite(buf, 2, n, fout) != n) {
                     fprintf(stderr, "Failed to write output image: %s\n", strerror(errno));
                     exit(-1);

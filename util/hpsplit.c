@@ -8,10 +8,10 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
-#include <arpa/inet.h>
 #include <assert.h>
 
 #include "os-features.h"
+#include "an-endian.h"
 #include "healpix.h"
 #include "healpix-utils.h"
 #include "starutil.h"
@@ -517,8 +517,10 @@ int main(int argc, char *argv[]) {
                         assert(padrowdata);
                     }
                     // convert to FITS endian
-                    brfile = htons(i);
-                    brind  = htonl(r);
+                    brfile = i;
+                    brind  = r;
+                    v16_hton(&brfile);
+                    v32_hton(&brind);
                     // add backref data to rowdata
                     memcpy(padrowdata, rowdata, R);
                     memcpy(padrowdata + R, &brfile, sizeof(int16_t));

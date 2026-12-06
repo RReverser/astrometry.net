@@ -4,7 +4,6 @@
  */
 
 #include <time.h>
-#include <sys/time.h>
 #include <sys/resource.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,18 +19,12 @@ static double starttime2;
 static double startutime, startstime;
 
 double timenow() {
-    struct timeval tv;
-    if (gettimeofday(&tv, NULL)) {
+    struct timespec ts;
+    if (timespec_get(&ts, TIME_UTC) != TIME_UTC) {
         ERROR("Failed to get time of day");
         return -1.0;
     }
-    return (double)(tv.tv_sec - 3600*24*365*30) + tv.tv_usec * 1e-6;
-}
-
-double millis_between(struct timeval* tv1, struct timeval* tv2) {
-    return
-        (tv2->tv_usec - tv1->tv_usec)*1e-3 +
-        (tv2->tv_sec  - tv1->tv_sec )*1e3;
+    return (double)(ts.tv_sec - 3600*24*365*30) + ts.tv_nsec * 1e-9;
 }
 
 void tic() {

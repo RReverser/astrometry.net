@@ -3,8 +3,6 @@
  # Licensed under a 3-clause BSD style license - see LICENSE
  */
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>

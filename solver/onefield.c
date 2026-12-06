@@ -11,7 +11,6 @@
  */
 
 #include <sys/types.h>
-#include <sys/time.h>
 #include <sys/resource.h>
 #include <libgen.h>
 #include <unistd.h>
@@ -889,11 +888,11 @@ static void solve_fields(onefield_t* bp, sip_t* verify_wcs) {
     solver_t* sp = &(bp->solver);
     double last_utime, last_stime;
     double utime, stime;
-    struct timeval wtime, last_wtime;
+    double wtime, last_wtime;
     int fi;
 
     get_resource_stats(&last_utime, &last_stime, NULL);
-    gettimeofday(&last_wtime, NULL);
+    last_wtime = timenow();
 
     for (fi = 0; fi < il_size(bp->fieldlist); fi++) {
         int fieldnum;
@@ -1000,11 +999,11 @@ static void solve_fields(onefield_t* bp, sip_t* verify_wcs) {
         solver_free_field(sp);
 
         get_resource_stats(&utime, &stime, NULL);
-        gettimeofday(&wtime, NULL);
+        wtime = timenow();
         logverb("Spent %g s user, %g s system, %g s total, %g s wall time.\n",
                 (utime - last_utime), (stime - last_stime),
                 (stime - last_stime + utime - last_utime),
-                millis_between(&last_wtime, &wtime) * 0.001);
+                wtime - last_wtime);
 
         last_utime = utime;
         last_stime = stime;
