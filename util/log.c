@@ -21,19 +21,16 @@ void log_set_thread_specific() {
     g_thread_specific = 1;
 }
 
-static void* logts_init_key(void* user) {
-    log_t* l = malloc(sizeof(log_t));
-    if (user)
-        memcpy(l, user, sizeof(log_t));
-    return l;
-}
-#define TSNAME logts
-#include "thread-specific.inc"
-
 static log_t* get_logger() {
-    if (g_thread_specific)
-        return logts_get_key(&g_logger);
-    return &g_logger;
+    // Each thread's copy of the logger, made from the global one on first use.
+    static _Thread_local log_t* ts_logger = NULL;
+    if (!g_thread_specific)
+        return &g_logger;
+    if (!ts_logger) {
+        ts_logger = malloc(sizeof(log_t));
+        memcpy(ts_logger, &g_logger, sizeof(log_t));
+    }
+    return ts_logger;
 }
 
 void log_init_structure(log_t* logger, enum log_level level) {
