@@ -123,7 +123,7 @@ MAIN_PROGS := wcs-resample tabsort wcs-xy2rd wcs-rd2xy fit-wcs wcs-pv2sip
 all: $(ANBASE_LIB_FILE) $(ANUTILS_LIB_FILE) $(ANFILES_LIB_FILE) $(PROGS) $(MAIN_PROGS)
 
 # Actually there are ANFILES_H mixed in here too....
-ANUTILS_H := an-bool.h an-endian.h an-opts.h an-thread-pthreads.h \
+ANUTILS_H := an-bool.h an-endian.h an-opts.h an-thread-pthreads.h an-thread-c11.h \
 	an-thread.h anwcs.h bl.h bl.inc bl.ph bl-nl.h bl-nl.inc bl-nl.ph \
 	bl-sort.h  bt.h cairoutils.h \
 	codekd.h errors.h fitsbin.h fitsfile.h fitsioutils.h \
