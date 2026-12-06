@@ -325,7 +325,7 @@ LIBKD_RELEASE_SUBDIRS := qfits-an libkd doc \
 	include/astrometry/an-bool.h include/astrometry/mathutil.inc \
 	include/astrometry/starutil.h include/astrometry/starutil.inc \
 	include/astrometry/an-thread.h include/astrometry/an-thread-pthreads.h \
-	include/astrometry/thread-specific.inc
+	include/astrometry/an-thread-c11.h include/astrometry/thread-specific.inc
 
 release-libkd:
 	-rm -R $(LIBKD_RELEASE_DIR) $(LIBKD_RELEASE_DIR).tar $(LIBKD_RELEASE_DIR).tar.gz $(LIBKD_RELEASE_DIR).tar.bz2 $(LIBKD_RELEASE_TEMP)

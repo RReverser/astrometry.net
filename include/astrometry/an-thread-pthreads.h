@@ -7,6 +7,7 @@
 #define AN_THREAD_PTHREADS_H
 
 #include <pthread.h>
+#include <stdlib.h>
 
 #define AN_THREAD_DECLARE_ONCE(X) pthread_once_t X = PTHREAD_ONCE_INIT
 
@@ -41,5 +42,38 @@ static inline void init_mutex_ ## X() { \
 */
 
 #define AN_THREAD_UNLOCK(X) pthread_mutex_unlock(&X)
+
+typedef pthread_t an_thread_t;
+
+/* The interface takes a C11-style start function, which returns int; a
+ pthreads start function returns a pointer. */
+typedef struct {
+    int (*func)(void*);
+    void* arg;
+} an_thread_start_t;
+
+static inline void* an_thread_trampoline(void* p) {
+    an_thread_start_t start = *(an_thread_start_t*)p;
+    free(p);
+    start.func(start.arg);
+    return NULL;
+}
+
+static inline int an_thread_create(an_thread_t* thread, int (*func)(void*), void* arg) {
+    an_thread_start_t* start = malloc(sizeof(an_thread_start_t));
+    if (!start)
+        return -1;
+    start->func = func;
+    start->arg = arg;
+    if (pthread_create(thread, NULL, an_thread_trampoline, start)) {
+        free(start);
+        return -1;
+    }
+    return 0;
+}
+
+static inline int an_thread_join(an_thread_t thread) {
+    return pthread_join(thread, NULL) ? -1 : 0;
+}
 
 #endif

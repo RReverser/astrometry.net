@@ -6,19 +6,19 @@
 
 #include <stdio.h>
 #include <unistd.h>
-#include <pthread.h>
 #include <string.h>
 
 #include "cutest.h"
 #include "bl.h"
 #include "ioutils.h"
+#include "an-thread.h"
 
 #define STRING1A "I'm thread 1 -- you should see this message."
 #define STRING1B "I'm thread 1 -- you should NOT see this message."
 #define STRING2A "I'm thread 2 -- you should see this message."
 #define STRING2B "I'm thread 2 -- you should see this message B."
 
-void* thread1(void* v) {
+static int thread1(void* v) {
     FILE* flog = v;
     logmsg("I'm thread 1.\n");
     log_set_level(LOG_MSG);
@@ -26,17 +26,17 @@ void* thread1(void* v) {
     logmsg("%s\n", STRING1A);
     sleep(1);
     logverb("%s\n", STRING1B);
-    return NULL;
+    return 0;
 }
 
-void* thread2(void* v) {
+static int thread2(void* v) {
     FILE* flog = v;
     logmsg("I'm thread 2.\n");
     log_set_level(LOG_VERB);
     log_to(flog);
     logmsg("%s\n", STRING2A);
     logverb("%s\n", STRING2B);
-    return NULL;
+    return 0;
 }
 
 typedef struct {
@@ -50,7 +50,7 @@ static void logfunc(void* baton, enum log_level loglvl, const char* file, int li
 }
 
 void test_log_ts(CuTest* tc) {
-    pthread_t t1, t2;
+    an_thread_t t1, t2;
     FILE *f1, *f2;
     char *fn1, *fn2;
     sl* lst;
@@ -70,11 +70,11 @@ void test_log_ts(CuTest* tc) {
     f1 = fopen(fn1, "w");
     f2 = fopen(fn2, "w");
 
-    CuAssertIntEquals(tc, 0, pthread_create(&t1, NULL, thread1, f1));
-    CuAssertIntEquals(tc, 0, pthread_create(&t2, NULL, thread2, f2));
+    CuAssertIntEquals(tc, 0, an_thread_create(&t1, thread1, f1));
+    CuAssertIntEquals(tc, 0, an_thread_create(&t2, thread2, f2));
 
-    CuAssertIntEquals(tc, 0, pthread_join(t1, NULL));
-    CuAssertIntEquals(tc, 0, pthread_join(t2, NULL));
+    CuAssertIntEquals(tc, 0, an_thread_join(t1));
+    CuAssertIntEquals(tc, 0, an_thread_join(t2));
 
     fclose(f1);
     fclose(f2);
