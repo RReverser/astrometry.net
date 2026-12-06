@@ -16,7 +16,6 @@
 #include <ctype.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#include <sys/time.h>
 #include <time.h>
 #include <libgen.h>
 #include <getopt.h>
@@ -320,7 +319,7 @@ int main(int argc, char** args) {
     while (1) {
         char* jobfn;
         job_t* job;
-        struct timeval tv1, tv2;
+        double t1;
 
         if (infn) {
             // Read name of next input file to be read.
@@ -334,7 +333,7 @@ int main(int argc, char** args) {
             jobfn = args[i];
             i++;
         }
-        gettimeofday(&tv1, NULL);
+        t1 = timenow();
         logmsg("Reading file \"%s\"...\n", jobfn);
         job = engine_read_job_file(engine, jobfn);
         if (!job) {
@@ -351,8 +350,7 @@ int main(int argc, char** args) {
             logerr("Failed to run_job()\n");
 
         job_free(job);
-        gettimeofday(&tv2, NULL);
-        logverb("Spent %g seconds on this field.\n", millis_between(&tv1, &tv2)/1000.0);
+        logverb("Spent %g seconds on this field.\n", timenow() - t1);
     }
 
     engine_free(engine);

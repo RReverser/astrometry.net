@@ -14,8 +14,6 @@
 #include <sys/resource.h>
 #include <sys/select.h>
 #include <fcntl.h>
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <stdlib.h>
 #include <signal.h>
 #include <assert.h>
@@ -27,6 +25,7 @@
 
 #include "os-features.h"
 #include "ioutils.h"
+#include "an-endian.h"
 #include "errors.h"
 #include "log.h"
 
@@ -955,7 +954,8 @@ int read_u16(FILE* fin, unsigned int* val) {
 int read_u32_portable(FILE* fin, unsigned int* val) {
     uint32_t u;
     if (fread(&u, 4, 1, fin) == 1) {
-        *val = ntohl(u);
+        v32_ntoh(&u);
+        *val = u;
         return 0;
     } else {
         read_complain(fin, "u32");
@@ -992,7 +992,8 @@ int read_u32s_portable(FILE* fin, unsigned int* val, int n) {
     }
     if (fread(u, sizeof(uint32_t), n, fin) == n) {
         for (i=0; i<n; i++) {
-            val[i] = ntohl(u[i]);
+            v32_ntoh(u + i);
+            val[i] = u[i];
         }
         free(u);
         return 0;
@@ -1130,7 +1131,8 @@ int write_u8(FILE* fout, unsigned char val) {
 }
 
 int write_u32_portable(FILE* fout, unsigned int val) {
-    uint32_t v = htonl((uint32_t)val);
+    uint32_t v = (uint32_t)val;
+    v32_hton(&v);
     if (fwrite(&v, 4, 1, fout) == 1) {
         return 0;
     } else {
@@ -1147,7 +1149,8 @@ int write_u32s_portable(FILE* fout, unsigned int* val, int n) {
         return 1;
     }
     for (i=0; i<n; i++) {
-        v[i] = htonl((uint32_t)val[i]);
+        v[i] = (uint32_t)val[i];
+        v32_hton(v + i);
     }
     if (fwrite(v, sizeof(uint32_t), n, fout) == n) {
         free(v);

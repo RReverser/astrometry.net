@@ -40,8 +40,8 @@ void test_sorting(CuTest* tc) {
     s = starxy_new(N, TRUE, TRUE);
 
     for (i=0; i<N; i++) {
-        starxy_setx(s, i, random()%1000);
-        starxy_sety(s, i, random()%1000);
+        starxy_setx(s, i, rand()%1000);
+        starxy_sety(s, i, rand()%1000);
     }
     starxy_set_flux_array(s, flux);
     starxy_set_bg_array(s, bg);

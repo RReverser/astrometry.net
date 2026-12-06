@@ -193,7 +193,7 @@ void test_run_command(CuTest* tc) {
             int nw;
             char c;
             if (trial == 0) {
-                c = random() % 256;
+                c = rand() % 256;
             } else if (trial == 1) {
                 c = '\n';
             } else if ((trial == 2) || (trial == 3)) {

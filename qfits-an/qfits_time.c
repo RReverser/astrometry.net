@@ -35,7 +35,6 @@
 #include <time.h>
 #include <pwd.h>
 #include <unistd.h>
-#include <sys/time.h>
 
 #include "qfits_time.h"
 
@@ -164,11 +163,11 @@ static long qfits_date_now (void)
 /*----------------------------------------------------------------------------*/
 static long qfits_time_now(void)
 {
-    struct timeval time_struct;
+    struct timespec time_struct;
 
-    gettimeofday (&time_struct, 0);
+    timespec_get (&time_struct, TIME_UTC);
     return (timer_to_time (time_struct.tv_sec)
-                         + time_struct.tv_usec / 10000);
+                         + time_struct.tv_nsec / 10000000);
 }
 
 /*----------------------------------------------------------------------------*/

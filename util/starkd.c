@@ -215,7 +215,7 @@ static bl* get_chunks(startree_t* s, il* wordsizes) {
 }
 
 static startree_t* my_open(const char* fn, anqfits_t* fits) {
-    struct timeval tv1, tv2;
+    double t1;
     startree_t* s;
     bl* chunks;
     int i;
@@ -232,29 +232,26 @@ static startree_t* my_open(const char* fn, anqfits_t* fits) {
     if (!s)
         return NULL;
 
-    gettimeofday(&tv1, NULL);
+    t1 = timenow();
     if (fn)
         io = kdtree_fits_open(fn);
     else
         io = kdtree_fits_open_fits(fits);
 
-    gettimeofday(&tv2, NULL);
-    debug("kdtree_fits_open() took %g ms\n", millis_between(&tv1, &tv2));
+    debug("kdtree_fits_open() took %g ms\n", 1000. * (timenow() - t1));
     if (!io) {
         ERROR("Failed to open FITS file \"%s\"", thefn);
         goto bailout;
     }
 
-    gettimeofday(&tv1, NULL);
+    t1 = timenow();
     if (!kdtree_fits_contains_tree(io, treename))
         treename = NULL;
-    gettimeofday(&tv2, NULL);
-    debug("kdtree_fits_contains_tree() took %g ms\n", millis_between(&tv1, &tv2));
+    debug("kdtree_fits_contains_tree() took %g ms\n", 1000. * (timenow() - t1));
 
-    gettimeofday(&tv1, NULL);
+    t1 = timenow();
     s->tree = kdtree_fits_read_tree(io, treename, &s->header);
-    gettimeofday(&tv2, NULL);
-    debug("kdtree_fits_read_tree() took %g ms\n", millis_between(&tv1, &tv2));
+    debug("kdtree_fits_read_tree() took %g ms\n", 1000. * (timenow() - t1));
     if (!s->tree) {
         ERROR("Failed to read kdtree from file \"%s\"", thefn);
         goto bailout;
@@ -269,7 +266,7 @@ static startree_t* my_open(const char* fn, anqfits_t* fits) {
         goto bailout;
     }
 
-    gettimeofday(&tv1, NULL);
+    t1 = timenow();
     chunks = get_chunks(s, NULL);
     for (i=0; i<bl_size(chunks); i++) {
         fitsbin_chunk_t* chunk = bl_access(chunks, i);
@@ -278,8 +275,7 @@ static startree_t* my_open(const char* fn, anqfits_t* fits) {
         *dest = chunk->data;
     }
     bl_free(chunks);
-    gettimeofday(&tv2, NULL);
-    debug("reading chunks took %g ms\n", millis_between(&tv1, &tv2));
+    debug("reading chunks took %g ms\n", 1000. * (timenow() - t1));
 
     // kdtree_fits_t is a typedef of fitsbin_t
     fitsbin_close_fd(io);
