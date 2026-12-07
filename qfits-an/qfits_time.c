@@ -33,7 +33,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <pwd.h>
 #include <unistd.h>
 #include <sys/time.h>
 
