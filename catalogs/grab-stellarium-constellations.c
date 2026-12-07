@@ -8,10 +8,10 @@
 #include <stdint.h>
 #include <math.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 #include <string.h>
 #include <ctype.h>
 
+#include "ioutils.h"
 #include "starutil.h"
 #include "bl.h"
 #include "mathutil.h"
@@ -124,7 +124,7 @@ int main(int argc, char** args) {
     fprintf(stderr, "render_constellation: Found %i Hipparcos stars\n", nstars);
 
     mapsize = nstars * HIP_SIZE + HIP_OFFSET;
-    map = mmap(0, mapsize, PROT_READ, MAP_SHARED, fileno(fhip), 0);
+    map = file_map(fhip, 0, mapsize, 0, NULL, NULL);
     hip = ((unsigned char*)map) + HIP_OFFSET;
 
     // for each constellation, its il* of lines.
@@ -225,7 +225,7 @@ int main(int argc, char** args) {
     }
     printf("};\n");
 
-    munmap(map, mapsize);
+    file_unmap(map, mapsize);
 	
     fclose(fconst);
     fclose(fhip);

@@ -77,7 +77,17 @@ ATTRIB_FORMAT(printf,2,3)
 
 int run_command_get_outputs(const char* cmd, sl** outlines, sl** errlines);
 
-void get_mmap_size(size_t start, size_t size, off_t* mapstart, size_t* mapsize, int* pgap);
+/*
+ Maps `size` bytes of the open file `f`, from byte `start`, which need not
+ be aligned. A writable mapping is private: its changes stay in this process
+ (copy-on-write). Returns a pointer to byte `start`, or NULL with errno set.
+ *base and *basesize, if not NULL, receive what file_unmap() takes.
+ */
+void* file_map(FILE* f, off_t start, size_t size, int writable,
+               void** base, size_t* basesize);
+
+/* Unmaps what file_map() mapped; returns 0, or -1 with errno set. */
+int file_unmap(void* base, size_t basesize);
 
 // If "dir" is NULL, create temp file in $TMP, or /tmp if not set.
 char* create_temp_file(const char* fn, const char* dir);

@@ -14,7 +14,6 @@
 #include <unistd.h>
 #include <assert.h>
 #include <errno.h>
-#include <sys/mman.h>
 
 #include "anqfits.h"
 #include "qfits_std.h"
@@ -189,17 +188,7 @@ int fits_convert_data(void* vdest, int deststride, tfits_type desttype,
 
 
 
-// from ioutils.c
 /*
-static
-void get_mmap_size(size_t start, size_t size, off_t* mapstart, size_t* mapsize, int* pgap) {
-	int ps = getpagesize();
-	int gap = start % ps;
-	// start must be a multiple of pagesize.
-	*mapstart = start - gap;
-	*mapsize  = size  + gap;
-	*pgap = gap;
-}
 // from fitsioutils.c:
 static int fits_get_atom_size(tfits_type type) {
 	int atomsize = -1;
@@ -1091,10 +1080,8 @@ void* anqfits_readpix(const anqfits_t* qf, int ext,
     off_t start;
     off_t size;
 
-    off_t mapstart;
     size_t mapsize;
-    int mapoffset;
-    char* map = NULL;
+    void* map = NULL;
     FILE* f = NULL;
     char* datastart;
     char* rowstart;
@@ -1169,12 +1156,8 @@ void* anqfits_readpix(const anqfits_t* qf, int ext,
     size = (((off_t)(y1 - y0 - 1) * img->width + (off_t)(x1 - x0)) *
             (off_t)img->bpp);
 
-    get_mmap_size(start, size, &mapstart, &mapsize, &mapoffset);
-	int mode, flags;
-    mode = PROT_READ;
-    flags = MAP_SHARED;
-    map = mmap(0, mapsize, mode, flags, fileno(f), mapstart);
-    if (map == MAP_FAILED) {
+    datastart = file_map(f, start, size, 0, &map, &mapsize);
+    if (!datastart) {
         qfits_error("Failed to mmap file %s: %s",
                     qf->filename, strerror(errno));
         map = NULL;
@@ -1182,8 +1165,6 @@ void* anqfits_readpix(const anqfits_t* qf, int ext,
     }
     fclose(f);
     f = NULL;
-
-    datastart = map + mapoffset;
 
     /*
      if (fseeko(f, start, SEEK_SET)) {
@@ -1261,7 +1242,7 @@ void* anqfits_readpix(const anqfits_t* qf, int ext,
         outrowstart += outrowsize;
     }
 
-    munmap(map, mapsize);
+    file_unmap(map, mapsize);
     free(inlinebuf);
 
     if (pW)
@@ -1276,7 +1257,7 @@ void* anqfits_readpix(const anqfits_t* qf, int ext,
     free(alloc_output);
     fclose(f);
     if (map) {
-        munmap(map, mapsize);
+        file_unmap(map, mapsize);
     }
     return NULL;
 }

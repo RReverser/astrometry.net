@@ -38,12 +38,12 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#include <sys/mman.h>
 #include <sys/resource.h>
 #include <errno.h>
 #include <assert.h>
 
 #include "qfits_error.h"
+#include "ioutils.h"
 
 /*-----------------------------------------------------------------------------
                                 Defines
@@ -346,13 +346,8 @@ void * qfits_memory_malloc(
         }
 
         /* mmap() the swap file */
-        ptr = (void*)mmap(0,
-                          nbufs * MEMPAGESZ,
-                          PROT_READ | PROT_WRITE,
-                          MAP_PRIVATE,
-                          fileno(swapfile),
-                          0);
-        if ((char*)ptr == (char*)-1) {
+        ptr = file_map(swapfile, 0, nbufs * MEMPAGESZ, 1, NULL, NULL);
+        if (ptr == NULL) {
             perror("mmap");
             fprintf(stderr,
                     "qfits_mem: fatal error: mmap failed for swap file\n");
@@ -454,23 +449,12 @@ void * qfits_memory_calloc(
 }
 
 
-// copied from ioutils.c
-
-static void get_mmap_size(size_t start, size_t size, off_t* mapstart, size_t* mapsize, int* pgap) {
-	int ps = getpagesize();
-	int gap = start % ps;
-	// start must be a multiple of pagesize.
-	*mapstart = start - gap;
-	*mapsize  = size  + gap;
-	*pgap = gap;
-}
-
 void qfits_memory_fdealloc2(
         void        *   ptr, 
 		size_t len,
         const char  *   filename, 
         int             lineno) {
-	if (munmap(ptr, len)) {
+	if (file_unmap(ptr, len)) {
 		qfits_error("qfits_memory_fdealloc2(%s:%i): Failed to munmap(): %s\n",
 					filename, lineno, strerror(errno));
 	}
@@ -490,9 +474,8 @@ void* qfits_memory_falloc2(
     struct stat     sta;
     FILE        *   f;
 	int eno;
+	void* base;
 	size_t maplen;
-	off_t mapstart;
-	int mapoff;
 
 	/* Open file */
 	if ((f=fopen(name, "rb"))==NULL) {
@@ -517,27 +500,24 @@ void* qfits_memory_falloc2(
 	}
 
 	/* Memory-map input file */
-	// mmap requires page-aligned offsets.
-	get_mmap_size(offs, size, &mapstart, &maplen, &mapoff);
-	ptr = (char*)mmap(0, maplen, PROT_READ | PROT_WRITE, MAP_PRIVATE, fileno(f),
-					  mapstart);
+	ptr = file_map(f, offs, size, 1, &base, &maplen);
 	eno = errno;
         
 	/* Close file */
 	fclose(f);
-	if (ptr == MAP_FAILED || ptr==NULL) {
+	if (ptr==NULL) {
 		qfits_warning("qfits_memory_falloc2(%s:%i): failed to mmap file \"%s\": %s\n",
 					  srcname, srclin, name, strerror(eno));
 		if (QFITS_MEMORY_MODE == 0) return NULL;
 		else exit(1);
 	}
 	if (freeaddr) {
-		*freeaddr = ptr;
+		*freeaddr = base;
 	}
 	if (freesize) {
 		*freesize = maplen;
 	}
-	return ptr + mapoff;
+	return ptr;
 }
 
 
@@ -607,12 +587,12 @@ char * qfits_memory_falloc(
         }
 
         /* Memory-map input file */
-        ptr = (char*)mmap(0, sta.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE, fileno(f), 0);
+        ptr = file_map(f, 0, sta.st_size, 1, NULL, NULL);
 		eno = errno;
         
         /* Close file */
         fclose(f);
-        if (ptr == MAP_FAILED || ptr==NULL) {
+        if (ptr==NULL) {
 			qfits_warning("qfits_memory_falloc(%s:%i): failed to mmap file \"%s\": %s\n",
 						  srcname, srclin, name, strerror(eno));
             if (QFITS_MEMORY_MODE == 0) return NULL;
@@ -713,11 +693,11 @@ char * qfits_memory_falloc(
     }
 
     /* Memory-map input file */
-    ptr = (char*)mmap(0, sta.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE,fileno(f),0);
+    ptr = file_map(f, 0, sta.st_size, 1, NULL, NULL);
     
     /* Close file */
     fclose(f);
-    if (ptr == (char*)-1 || ptr==NULL) {
+    if (ptr==NULL) {
         qfits_mem_debug(
             perror("mmap");
             fprintf(stderr, "qfits_mem: falloc cannot mmap file %s", name);
@@ -776,7 +756,7 @@ void qfits_memory_fdealloc(
     
     /* If QFITS_MEMORY_MODE is 0 or 1, do not use the qfits_memory model  */
     if ((QFITS_MEMORY_MODE == 0) || (QFITS_MEMORY_MODE == 1)) {
-        munmap((char*)(ptr)-offs, size);
+        file_unmap((char*)(ptr)-offs, size);
         return;
     }
     
@@ -827,7 +807,7 @@ void qfits_memory_fdealloc(
                         swapname);
             );
             /* Munmap file */
-            if (munmap(ptr, qfits_memory_p_size[pos])!=0) {
+            if (file_unmap(ptr, qfits_memory_p_size[pos])!=0) {
                 qfits_mem_debug( perror("munmap"); );
             }
             /* Close swap file */
@@ -862,8 +842,8 @@ void qfits_memory_fdealloc(
                         "qfits_mem: unmapping file %s\n",
                         qfits_memory_p_mm_filename[pos]);
             );
-            munmap((char*)qfits_memory_p_val[pos],
-                    qfits_memory_p_size[pos]);
+            file_unmap((char*)qfits_memory_p_val[pos],
+                       qfits_memory_p_size[pos]);
             /* Decrease total number of mapped files */
             qfits_memory_table.n_mm_files --;
             break;
@@ -977,7 +957,7 @@ void qfits_memory_free(
                         swapname);
             );
             /* Munmap file */
-            if (munmap(ptr, qfits_memory_p_size[pos])!=0) {
+            if (file_unmap(ptr, qfits_memory_p_size[pos])!=0) {
                 qfits_mem_debug( perror("munmap"); );
             }
             /* Close swap file */
@@ -1012,8 +992,8 @@ void qfits_memory_free(
                         "qfits_mem: unmapping file %s\n",
                         qfits_memory_p_mm_filename[pos]);
             );
-            munmap((char*)qfits_memory_p_val[pos],
-                    qfits_memory_p_size[pos]);
+            file_unmap((char*)qfits_memory_p_val[pos],
+                       qfits_memory_p_size[pos]);
             /* Decrease total number of mapped files */
             qfits_memory_table.n_mm_files --;
             break;

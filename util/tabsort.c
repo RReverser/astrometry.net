@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 
 #include "anqfits.h"
 #include "ioutils.h"
@@ -24,7 +23,7 @@ int tabsort(const char* infn, const char* outfn, const char* colname,
     off_t start, size;
     void* data = NULL;
     int* perm = NULL;
-    unsigned char* map = NULL;
+    void* map = NULL;
     size_t mapsize = 0;
     anqfits_t* anq = NULL;
 
@@ -59,9 +58,6 @@ int tabsort(const char* infn, const char* outfn, const char* colname,
         int c;
         qfits_table* table;
         qfits_col* col;
-        int mgap;
-        off_t mstart;
-        size_t msize;
         int atomsize;
         int (*sort_func)(const void*, const void*);
         unsigned char* tabledata;
@@ -128,16 +124,13 @@ int tabsort(const char* infn, const char* outfn, const char* colname,
         printf("mmapping input file\n");
         start = hdrstart;
         size = hdrsize + datsize;
-        get_mmap_size(start, size, &mstart, &msize, &mgap);
-        mapsize = msize;
-        map = mmap(NULL, mapsize, PROT_READ, MAP_SHARED, fileno(fin), mstart);
-        if (map == MAP_FAILED) {
+        tablehdr = file_map(fin, start, size, 0, &map, &mapsize);
+        if (!tablehdr) {
             SYSERROR("Failed to mmap input file %s", infn);
             map = NULL;
             goto bailout;
         }
-        tabledata = map + (off_t)mgap + (datstart - hdrstart);
-        tablehdr  = map + (off_t)mgap;
+        tabledata = tablehdr + (datstart - hdrstart);
 
         // Copy the table header without change.
         printf("Copying table header.\n");
@@ -157,7 +150,7 @@ int tabsort(const char* infn, const char* outfn, const char* colname,
             }
         }
 
-        munmap(map, mapsize);
+        file_unmap(map, mapsize);
         map = NULL;
         free(perm);
         perm = NULL;
@@ -188,7 +181,7 @@ int tabsort(const char* infn, const char* outfn, const char* colname,
         fclose(fout);
     fclose(fin);
     if (map)
-        munmap(map, mapsize);
+        file_unmap(map, mapsize);
     return -1;
 }
 

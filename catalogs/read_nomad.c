@@ -13,11 +13,11 @@
 #include <string.h>
 #include <errno.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 #include <endian.h>
 #include <netinet/in.h>
 #include <byteswap.h>
 
+#include "ioutils.h"
 #include "nomad.h"
 
 int main(int argc, char** args) {
@@ -52,8 +52,8 @@ int main(int argc, char** args) {
         }
         map_size = ftello(fid);
         fseeko(fid, 0, SEEK_SET);
-        map = mmap(NULL, map_size, PROT_READ, MAP_SHARED, fileno(fid), 0);
-        if (map == MAP_FAILED) {
+        map = file_map(fid, 0, map_size, 0, NULL, NULL);
+        if (!map) {
             fprintf(stderr, "Couldn't mmap input file %s: %s\n", infn, strerror(errno));
             exit(-1);
         }
@@ -91,7 +91,7 @@ int main(int argc, char** args) {
                    (int)e.external);
         }
 
-        munmap(map, map_size);
+        file_unmap(map, map_size);
     }
 
     return 0;

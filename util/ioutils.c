@@ -13,6 +13,7 @@
 #include <sys/time.h>
 #include <sys/resource.h>
 #include <sys/select.h>
+#include <sys/mman.h>
 #include <fcntl.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -790,13 +791,26 @@ void* file_get_contents(const char* fn, size_t* len, anbool addzero) {
         *len = size;
     return buf;
 }
-void get_mmap_size(size_t start, size_t size, off_t* mapstart, size_t* mapsize, int* pgap) {
-    int ps = getpagesize();
-    int gap = start % ps;
-    // start must be a multiple of pagesize.
-    *mapstart = start - gap;
-    *mapsize  = size  + gap;
-    *pgap = gap;
+
+void* file_map(FILE* f, off_t start, size_t size, int writable,
+               void** base, size_t* basesize) {
+    // mmap() requires an offset that is a multiple of the page size.
+    off_t gap = start % getpagesize();
+    void* map = mmap(NULL, size + gap,
+                     writable ? (PROT_READ | PROT_WRITE) : PROT_READ,
+                     writable ? MAP_PRIVATE : MAP_SHARED,
+                     fileno(f), start - gap);
+    if (map == MAP_FAILED)
+        return NULL;
+    if (base)
+        *base = map;
+    if (basesize)
+        *basesize = size + gap;
+    return (char*)map + gap;
+}
+
+int file_unmap(void* base, size_t basesize) {
+    return munmap(base, basesize);
 }
 
 time_t file_get_last_modified_time(const char* fn) {
