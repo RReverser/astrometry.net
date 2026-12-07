@@ -73,5 +73,10 @@ void job_set_cancel_file(job_t* job, const char* fn);
 void job_set_solved_file(job_t* job, const char* fn);
 void job_free(job_t* job);
 
+// The astrometry-engine program: parses its command line in args and solves
+// the axy files it names. args[0] locates the default config file,
+// ../etc/astrometry.cfg relative to its directory.
+int engine_main(int argc, char** args);
+
 
 #endif

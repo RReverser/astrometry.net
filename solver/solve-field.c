@@ -30,6 +30,7 @@
 #include "matchfile.h"
 #include "fitsioutils.h"
 #include "augment-xylist.h"
+#include "engine.h"
 #include "an-opts.h"
 #include "log.h"
 #include "errors.h"
@@ -535,18 +536,32 @@ static char* none_is_null(char* in) {
     return streq(in, "none") ? NULL : in;
 }
 
-static void run_engine(sl* engineargs) {
+// Runs the engine in this process, with the arguments that the
+// astrometry-engine program would get.
+static void run_engine(sl* engineargs, int loglvl, anbool timestamp) {
     char* cmd;
+    char** argv;
+    int argc = sl_size(engineargs);
+    int i;
     cmd = sl_implode(engineargs, " ");
     logmsg("Solving...\n");
-    logverb("Running:\n  %s\n", cmd);
+    logverb("Running the engine with:\n  %s\n", cmd);
+    argv = malloc((argc + 1) * sizeof(char*));
+    for (i=0; i<argc; i++)
+        argv[i] = sl_get(engineargs, i);
+    argv[argc] = NULL;
     fflush(NULL);
-    if (run_command_get_outputs(cmd, NULL, NULL)) {
-        ERROR("engine failed.  Command that failed was:\n  %s", cmd);
+    if (engine_main(argc, argv)) {
+        ERROR("engine failed.  Arguments were:\n  %s", cmd);
         exit(-1);
     }
+    free(argv);
     free(cmd);
     fflush(NULL);
+    // The engine sets up logging for itself.
+    log_init(loglvl);
+    if (timestamp)
+        log_set_timestamp(TRUE);
 }
 
 struct solve_field_args {
@@ -784,8 +799,10 @@ int main(int argc, char** args) {
 
     me = find_executable(args[0], NULL);
 
+    // The engine runs in this process; its args[0] is this program, which is
+    // installed beside astrometry-engine, so it finds the same config file.
     engineargs = sl_new(16);
-    append_executable(engineargs, "astrometry-engine", me);
+    sl_append(engineargs, me ? me : args[0]);
 
     // output filenames.
     outfiles = sl_new(16);
@@ -911,15 +928,15 @@ int main(int argc, char** args) {
         case 'b':
         case '\x89':
             sl_append(engineargs, "--config");
-            append_escape(engineargs, optarg);
+            sl_append(engineargs, optarg);
             break;
         case '\x96':
             sl_append(engineargs, "--index-dir");
-            append_escape(engineargs, optarg);
+            sl_append(engineargs, optarg);
             break;
         case '\x97':
             sl_append(engineargs, "--index");
-            append_escape(engineargs, optarg);
+            sl_append(engineargs, optarg);
             break;
         case 'f':
             fromstdin = TRUE;
@@ -1346,7 +1363,7 @@ int main(int argc, char** args) {
                 makeplots = FALSE;
         }
 
-        append_escape(engineargs, axy->axyfn);
+        sl_append(engineargs, axy->axyfn);
 
         if (file_readable(axy->wcsfn))
             axy->wcs_last_mod = file_get_last_modified_time(axy->wcsfn);
@@ -1354,7 +1371,7 @@ int main(int argc, char** args) {
             axy->wcs_last_mod = 0;
 
         if (!engine_batch) {
-            run_engine(engineargs);
+            run_engine(engineargs, loglvl, timestamp);
             after_solved(axy, sf, makeplots, me, verbose,
                          axy->tempdir, tempdirs, tempfiles, plotxy, plotscale, bgfn);
         } else {
@@ -1385,7 +1402,7 @@ int main(int argc, char** args) {
     }
 
     if (engine_batch) {
-        run_engine(engineargs);
+        run_engine(engineargs, loglvl, timestamp);
         for (i=0; i<bl_size(batchaxy); i++) {
             augment_xylist_t* axy = bl_access(batchaxy, i);
             solve_field_args_t* sf = bl_access(batchsf, i);

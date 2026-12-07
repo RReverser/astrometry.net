@@ -88,7 +88,7 @@ UTIL_OBJS :=
 OTHER_OBJS := catalog.o codefile.o verify.o \
 	solver.o solvedfile.o pnpoly.o tweak.o \
 	quadcenters.o startree2rdls.o \
-	solverutils.o engine-main.o engine.o tweak2.o
+	solverutils.o engine-main.o engine.o tweak2.o astrometry-engine.o
 
 NOT_INSTALLED_PIPELINE := agreeable certifiable \
 	hpquads codetree unpermute-quads unpermute-stars \
@@ -121,7 +121,7 @@ ENGINE_OBJS := \
 
 # These are required by solve-field and friends
 ENGINE_OBJS += new-wcs.o fits-guess-scale.o cut-table.o \
-	resort-xylist.o
+	resort-xylist.o engine-main.o
 
 BUILD_INDEX_OBJS := build-index.o uniformize-catalog.o startree.o hpquads.o \
 	quad-builder.o quad-utils.o codefile.o codetree.o unpermute-stars.o \
@@ -343,7 +343,7 @@ unpermute-stars: unpermute-stars-main.o $(SLIB)
 	$(CC) -o $@ $(LDFLAGS) $^ $(LDLIBS)
 ALL_OBJ += unpermute-stars-main.o
 
-astrometry-engine: engine-main.o $(SLIB)
+astrometry-engine: astrometry-engine.o $(SLIB)
 	$(CC) -o $@ $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS)
 
 solve-field: solve-field.o augment-xylist.o image2xy-files.o $(SLIB) $(CFITS_SLIB)

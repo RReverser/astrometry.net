@@ -83,7 +83,7 @@ static void print_help(const char* progname, bl* opts) {
     opts_print_help(opts, stdout, NULL, NULL);
 }
 
-FILE* datalogfid = NULL;
+static FILE* datalogfid = NULL;
 static void close_datalogfid() {
     if (datalogfid) {
         data_log_end();
@@ -93,7 +93,7 @@ static void close_datalogfid() {
     }
 }
 
-int main(int argc, char** args) {
+int engine_main(int argc, char** args) {
     char* default_configfn = "astrometry.cfg";
     char* default_config_path = "../etc";
 
@@ -122,6 +122,9 @@ int main(int argc, char** args) {
 
     engine = engine_new();
 
+    // A caller such as solve-field has already parsed its own arguments;
+    // optind = 0 makes GNU and BSD getopt start afresh.
+    optind = 0;
     while (1) {
         c = opts_getopt(opts, argc, args);
         if (c == -1)
