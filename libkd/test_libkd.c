@@ -8,7 +8,6 @@
 #include <string.h>
 #include <math.h>
 #include <stdint.h>
-#include <strings.h>
 
 #include "os-features.h"
 #include "errors.h"

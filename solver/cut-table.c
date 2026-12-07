@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
-#include <sys/mman.h>
 
 #include "fitstable.h"
 #include "anqfits.h"

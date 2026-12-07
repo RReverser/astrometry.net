@@ -6,16 +6,25 @@
 #define AN_ENDIAN_H
 
 #include <stdint.h>
+#include <sys/types.h>
 
-// MacOSX doesn't have endian.h
-// (actually 10.5 does)
-#if __APPLE__
-# include <sys/types.h>
-#elif __FreeBSD__
+// GCC 4.6 and later and Clang report the byte order themselves; other
+// compilers get it from the system headers.
+#if defined(__BYTE_ORDER__)
+# if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#  define IS_BIG_ENDIAN 1
+# else
+#  define IS_BIG_ENDIAN 0
+# endif
+#else
+
+// MacOSX doesn't have endian.h (actually 10.5 does); its <sys/types.h>
+// defines the byte order.
+#if __FreeBSD__
 # include <sys/endian.h>
 #elif __sun
 # include <sys/isa_defs.h>
-#else
+#elif !__APPLE__
 # include <endian.h>
 #endif
 
@@ -26,6 +35,8 @@
 #define IS_BIG_ENDIAN 1
 #else
 #define IS_BIG_ENDIAN 0
+#endif
+
 #endif
 
 int is_big_endian();
