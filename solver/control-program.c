@@ -233,7 +233,7 @@ int main(int argc, char** args) {
     // ../etc/astrometry.cfg
     if (!configfn) {
         char *me, *mydir;
-        me = find_executable(args[0], NULL);
+        me = find_this_executable(args[0]);
         if (!me)
             me = strdup(args[0]);
         mydir = strdup(dirname(me));

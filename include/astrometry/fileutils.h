@@ -21,4 +21,10 @@ char* resolve_path(const char* filename, const char* basedir);
 
 char* find_executable(const char* progname, const char* sibling);
 
+/*
+ The path of the running program, whose args[0] is argv0; NULL if it
+ cannot be found. Returns a newly-allocated string.
+ */
+char* find_this_executable(const char* argv0);
+
 #endif

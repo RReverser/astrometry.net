@@ -55,7 +55,7 @@ int main(int argc, char** args) {
     augment_xylist_t theargs;
     augment_xylist_t* axy = &theargs;
 
-    me = find_executable(args[0], NULL);
+    me = find_this_executable(args[0]);
 
     opts = bl_new(4, sizeof(an_option_t));
     augment_xylist_add_options(opts);

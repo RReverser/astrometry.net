@@ -797,7 +797,7 @@ int main(int argc, char** args) {
     errors_print_on_exit(stderr);
     fits_use_error_system();
 
-    me = find_executable(args[0], NULL);
+    me = find_this_executable(args[0]);
 
     // The engine runs in this process; its args[0] is this program, which is
     // installed beside astrometry-engine, so it finds the same config file.

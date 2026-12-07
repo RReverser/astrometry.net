@@ -218,7 +218,7 @@ int engine_main(int argc, char** args) {
     }
 
     // directory containing the 'engine' executable:
-    me = find_executable(args[0], NULL);
+    me = find_this_executable(args[0]);
     if (!me)
         me = strdup(args[0]);
     mydir = sl_append(strings, dirname(me));

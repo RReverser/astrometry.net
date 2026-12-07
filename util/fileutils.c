@@ -88,6 +88,10 @@ char* find_executable(const char* progname, const char* sibling) {
     return NULL;
 }
 
+char* find_this_executable(const char* argv0) {
+    return find_executable(argv0, NULL);
+}
+
 char* an_canonicalize_file_name(const char* fn) {
     sl* dirs;
     int i;
