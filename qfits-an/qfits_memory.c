@@ -38,7 +38,6 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <errno.h>
@@ -181,8 +180,8 @@ static char     qfits_memory_p_memtype[QFITS_MEMORY_MAXPTRS];
 /* Swap memory only */
 /* Swap file ID */
 static int      qfits_memory_p_swapfileid[QFITS_MEMORY_MAXPTRS];
-/* Swap file descriptor */
-static int      qfits_memory_p_swapfd[QFITS_MEMORY_MAXPTRS];
+/* Swap file */
+static FILE*    qfits_memory_p_swapfile[QFITS_MEMORY_MAXPTRS];
 /* Mapped files only */
 /* Name of mapped file */
 static char     qfits_memory_p_mm_filename[QFITS_MEMORY_MAXPTRS][MAPFILENAMESZ];
@@ -199,7 +198,7 @@ static unsigned qfits_memory_hash(const char *);
 static void qfits_memory_init(void);
 static void qfits_memory_cleanup(void);
 static int qfits_memory_addcell(void*, size_t, const char*, int, char, int, 
-        int, const char*);
+        FILE*, const char*);
 static int qfits_memory_remcell(int);
 static void qfits_memory_dumpcell(int, FILE*);
 static char * qfits_memory_tmpfilename(int);
@@ -251,7 +250,7 @@ void * qfits_memory_malloc(
     void    *   ptr;
     char    *   fname;
     int         swapfileid;
-    int         swapfd;
+    FILE    *   swapfile;
     char        wbuf[MEMPAGESZ];
     int         nbufs;
     int         memtype;
@@ -315,12 +314,19 @@ void * qfits_memory_malloc(
         swapfileid = ++ qfits_memory_table.file_reg;
         fname = qfits_memory_tmpfilename(swapfileid);
         mode_t mod = S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH;
-        swapfd = open(fname, O_RDWR | O_CREAT, mod);
-        if (swapfd==-1) {
+        swapfile = fopen(fname, "w+b");
+        if (swapfile==NULL) {
             fprintf(stderr, "qfits_mem: cannot create swap file\n");
             exit(-1);
         }
-        fchmod(swapfd, mod);
+        /* Unbuffered, so that each page reaches the file before it is mapped */
+        if (setvbuf(swapfile, NULL, _IONBF, 0)) {
+            fprintf(stderr, "qfits_mem: cannot create swap file\n");
+            fclose(swapfile);
+            remove(fname);
+            exit(-1);
+        }
+        chmod(fname, mod);
 
         /* Compute number of passes to insert buffer */
         nbufs = size / MEMPAGESZ;
@@ -329,11 +335,11 @@ void * qfits_memory_malloc(
         /* Dump empty buffers into file */
         memset(wbuf, 0, MEMPAGESZ);
         for (i=0; i<nbufs; i++) {
-            if (write(swapfd, wbuf, MEMPAGESZ)==-1) {
-                perror("write");
+            if (fwrite(wbuf, 1, MEMPAGESZ, swapfile)!=MEMPAGESZ) {
+                perror("fwrite");
                 fprintf(stderr,
                         "qfits_mem: fatal error: cannot create swapfile\n");
-                close(swapfd);
+                fclose(swapfile);
                 remove(fname);
                 exit(-1);
             }
@@ -344,13 +350,13 @@ void * qfits_memory_malloc(
                           nbufs * MEMPAGESZ,
                           PROT_READ | PROT_WRITE,
                           MAP_PRIVATE,
-                          swapfd,
+                          fileno(swapfile),
                           0);
         if ((char*)ptr == (char*)-1) {
             perror("mmap");
             fprintf(stderr,
                     "qfits_mem: fatal error: mmap failed for swap file\n");
-            close(swapfd);
+            fclose(swapfile);
             remove(fname);
             exit(-1);
         }
@@ -379,7 +385,7 @@ void * qfits_memory_malloc(
         for (p=0; p<(int)size; p+=qfits_memory_table.pagesize) 
             ((char*)ptr)[p] = 0;
 #endif
-        swapfd = -1;
+        swapfile = NULL;
         swapfileid = -1;
         memtype = MEMTYPE_RAM;
         qfits_memory_table.alloc_ram   += size;
@@ -398,7 +404,7 @@ void * qfits_memory_malloc(
                             lineno,
                             memtype,
                             swapfileid,
-                            swapfd,
+                            swapfile,
                             NULL);
     /* Adjust size */
     qfits_memory_table.alloc_total += size;
@@ -482,21 +488,21 @@ void* qfits_memory_falloc2(
 
     char        *   ptr;
     struct stat     sta;
-    int             fd;
+    FILE        *   f;
 	int eno;
 	size_t maplen;
 	off_t mapstart;
 	int mapoff;
 
 	/* Open file */
-	if ((fd=open(name, O_RDONLY))==-1) {
+	if ((f=fopen(name, "rb"))==NULL) {
 		qfits_warning("qfits_memory_falloc2(%s:%i): failed to open file \"%s\": %s\n",
 					  srcname, srclin, name, strerror(errno));
 		if (QFITS_MEMORY_MODE == 0) return NULL;
 		else exit(1);
 	}
 	/* Check file's existence and compute its size */
-	if (fstat(fd, &sta)==-1) {
+	if (fstat(fileno(f), &sta)==-1) {
 		qfits_warning("qfits_memory_falloc2(%s:%i): cannot stat file \"%s\"\n",
 					  srcname, srclin, name);
 		if (QFITS_MEMORY_MODE == 0) return NULL;
@@ -513,12 +519,12 @@ void* qfits_memory_falloc2(
 	/* Memory-map input file */
 	// mmap requires page-aligned offsets.
 	get_mmap_size(offs, size, &mapstart, &maplen, &mapoff);
-	ptr = (char*)mmap(0, maplen, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd,
+	ptr = (char*)mmap(0, maplen, PROT_READ | PROT_WRITE, MAP_PRIVATE, fileno(f),
 					  mapstart);
 	eno = errno;
         
 	/* Close file */
-	close(fd);
+	fclose(f);
 	if (ptr == MAP_FAILED || ptr==NULL) {
 		qfits_warning("qfits_memory_falloc2(%s:%i): failed to mmap file \"%s\": %s\n",
 					  srcname, srclin, name, strerror(eno));
@@ -568,7 +574,7 @@ char * qfits_memory_falloc(
     unsigned        mm_hash;
     char        *   ptr;
     struct stat     sta;
-    int             fd;
+    FILE        *   f;
     int             nptrs;
     int             i;
 	int eno;
@@ -579,14 +585,14 @@ char * qfits_memory_falloc(
         if (size!=NULL) *size = 0;
 
         /* Open file */
-        if ((fd=open(name, O_RDONLY))==-1) {
+        if ((f=fopen(name, "rb"))==NULL) {
 			qfits_warning("qfits_memory_falloc(%s:%i): failed to open file \"%s\": %s\n",
 						  srcname, srclin, name, strerror(errno));
             if (QFITS_MEMORY_MODE == 0) return NULL;
             else exit(1);
         }
         /* Check file's existence and compute its size */
-        if (fstat(fd, &sta)==-1) {
+        if (fstat(fileno(f), &sta)==-1) {
 			qfits_warning("qfits_memory_falloc(%s:%i): cannot stat file \"%s\"\n",
 						  srcname, srclin, name);
             if (QFITS_MEMORY_MODE == 0) return NULL;
@@ -601,11 +607,11 @@ char * qfits_memory_falloc(
         }
 
         /* Memory-map input file */
-        ptr = (char*)mmap(0, sta.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+        ptr = (char*)mmap(0, sta.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE, fileno(f), 0);
 		eno = errno;
         
         /* Close file */
-        close(fd);
+        fclose(f);
         if (ptr == MAP_FAILED || ptr==NULL) {
 			qfits_warning("qfits_memory_falloc(%s:%i): failed to mmap file \"%s\": %s\n",
 						  srcname, srclin, name, strerror(eno));
@@ -698,7 +704,7 @@ char * qfits_memory_falloc(
     }
 
     /* Open file */
-    if ((fd=open(name, O_RDONLY))==-1) {
+    if ((f=fopen(name, "rb"))==NULL) {
         qfits_mem_debug(
             fprintf(stderr, "qfits_mem: cannot open file %s - %s (%d)\n",
                     name, srcname, srclin);
@@ -707,10 +713,10 @@ char * qfits_memory_falloc(
     }
 
     /* Memory-map input file */
-    ptr = (char*)mmap(0, sta.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE,fd,0);
+    ptr = (char*)mmap(0, sta.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE,fileno(f),0);
     
     /* Close file */
-    close(fd);
+    fclose(f);
     if (ptr == (char*)-1 || ptr==NULL) {
         qfits_mem_debug(
             perror("mmap");
@@ -729,7 +735,7 @@ char * qfits_memory_falloc(
 
     /* Add cell into general table */
     (void) qfits_memory_addcell((void*)ptr, sta.st_size, srcname, srclin, 
-                           MEMTYPE_MMAP, -1, -1, name);
+                           MEMTYPE_MMAP, -1, NULL, name);
 
     if (size!=NULL) (*size) = sta.st_size;
     
@@ -825,8 +831,8 @@ void qfits_memory_fdealloc(
                 qfits_mem_debug( perror("munmap"); );
             }
             /* Close swap file */
-            if (close(qfits_memory_p_swapfd[pos])==-1) {
-                qfits_mem_debug( perror("close"); );
+            if (fclose(qfits_memory_p_swapfile[pos])==EOF) {
+                qfits_mem_debug( perror("fclose"); );
             }
             /* Remove swap file */
             if (remove(swapname)!=0) {
@@ -975,8 +981,8 @@ void qfits_memory_free(
                 qfits_mem_debug( perror("munmap"); );
             }
             /* Close swap file */
-            if (close(qfits_memory_p_swapfd[pos])==-1) {
-                qfits_mem_debug( perror("close"); );
+            if (fclose(qfits_memory_p_swapfile[pos])==EOF) {
+                qfits_mem_debug( perror("fclose"); );
             }
             /* Remove swap file */
             if (remove(swapname)!=0) {
@@ -1400,7 +1406,7 @@ static void qfits_memory_cleanup(void)
   @param    lineno          Line # where the allocation took place.
   @param    memtype         Memory type: RAM or SWAP.
   @param    swapfileid      Associated swap file ID (if any).
-  @param    swapfd          Associated swap file descriptor (if any).
+  @param    swapfile        Associated swap file (if any).
   @param    mm_filename     Mapped file name (if any)
   @return   the index in the qfits_memory_table of the added cell
 
@@ -1417,7 +1423,7 @@ static int qfits_memory_addcell(
         int             lineno,
         char            memtype,
         int             swapfileid,
-        int             swapfd,
+        FILE        *   swapfile,
         const char        *   mm_filename)
 {
     int pos, ii;
@@ -1450,7 +1456,7 @@ static int qfits_memory_addcell(
     
     qfits_memory_p_memtype[pos] = memtype;
     qfits_memory_p_swapfileid[pos] = swapfileid;
-    qfits_memory_p_swapfd[pos] = swapfd;
+    qfits_memory_p_swapfile[pos] = swapfile;
     
     if (mm_filename!=NULL) {
         strncpy(qfits_memory_p_mm_filename[pos], mm_filename,MAPFILENAMESZ);
@@ -1545,7 +1551,7 @@ static void qfits_memory_dumpcell(
     if (qfits_memory_p_memtype[pos]==MEMTYPE_SWAP) {
         fprintf(out, " swf[%s][%d]",
                 qfits_memory_tmpfilename(qfits_memory_p_swapfileid[pos]),
-                qfits_memory_p_swapfd[pos]);
+                fileno(qfits_memory_p_swapfile[pos]));
     }
     fprintf(out, "\n");
 }
