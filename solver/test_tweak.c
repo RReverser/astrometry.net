@@ -354,17 +354,23 @@ static void tst_tweak_n(CuTest* tc, int run, int GX, int GY) {
 
     if (run == 2) {
         double *d1, *d2;
+        // The noise is Gaussian with sigma = 1 pixel on an 11 x 11 grid whose
+        // offsets from CRPIX are u = 200k, k = -5..5. A quadratic coefficient
+        // then has standard error sigma / sqrt(N Var(u^2)), with N = 121 and
+        // Var(u^2) = 200^4 (mean(k^4) - mean(k^2)^2) = 200^4 * 78: 2.6e-7.
+        // Five standard errors keep the check independent of which noise
+        // sequence the C library's rand() draws.
+        const double coeff_tol = 1.3e-6;
         d1 = (double*)outsip->a;
         d2 = (double*)&(sip->a);
         for (i=0; i<(SIP_MAXORDER * SIP_MAXORDER); i++)
-            // rather large error, no?
-            CuAssertDblEquals(tc, d2[i], d1[i], 6e-7);
+            CuAssertDblEquals(tc, d2[i], d1[i], coeff_tol);
         d1 = (double*)outsip->b;
         d2 = (double*)&(sip->b);
         for (i=0; i<(SIP_MAXORDER * SIP_MAXORDER); i++) {
             printf("test_tweak_2, run 2: Expecting %.18g, got %.18g\n", d2[i], d1[i]);
             fflush(NULL);
-            CuAssertDblEquals(tc, d2[i], d1[i], 3e-7);
+            CuAssertDblEquals(tc, d2[i], d1[i], coeff_tol);
         }
         d1 = (double*)outsip->ap;
         d2 = (double*)&(sip->ap);
